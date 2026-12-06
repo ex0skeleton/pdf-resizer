@@ -1,0 +1,160 @@
+/* Editor controls, selection geometry, dialogs and the RecorderWiz color palette. */
+:root {
+  --base: #211e22;
+  --glass: rgba(59, 63, 71, .72);
+  --canvas: rgba(15, 16, 20, .94);
+  --popup: rgba(49, 51, 59, .95);
+  --primary: var(--accent);
+}
+#wallpaper { background: linear-gradient(125deg, #211e22, #332521 58%, #151417); }
+.pdfwiz .glass-panel { backdrop-filter: blur(5px) saturate(1.1); }
+#brandMark {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  flex: none;
+  background: #171619;
+  border: 1px solid var(--rim);
+}
+#brandMark img { width: 26px; height: 33px; object-fit: contain; }
+.welcome-logo { margin: 0 auto 16px; object-fit: contain; }
+.pdfwiz :is(button, label[for="pdfFileInput"]) {
+  --button-shadow: 0 2px 4px #0008, inset 0 1px #ffffff30;
+  color: #fff;
+  border-top-color: #ffffff44;
+  box-shadow: var(--button-shadow);
+  transition: scale 160ms ease, box-shadow 160ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+.pdfwiz :is(#topBar button, #inspectorControlsBody button, #btnSelectAllPages, #previewPanel button, #closeInspector, label[for="pdfFileInput"]) {
+  color: #fff;
+  box-shadow: var(--button-shadow);
+  border-top-color: #ffffff44;
+}
+.pdfwiz :is(#btnExportPdf, #btnApplyMatchPage, #openInspector):not(:disabled),
+.pdfwiz :is(#btnExportPdf, #btnApplyMatchPage, #openInspector):hover:not(:disabled) {
+  color: #fff;
+  background: var(--primary);
+  border-top-color: #fff6;
+  box-shadow: var(--button-shadow);
+}
+@media (hover: hover) {
+  .pdfwiz :is(button, label[for="pdfFileInput"]):hover:not(:disabled) {
+    scale: .97;
+    --button-shadow: 0 1px 2px #000a, inset 0 1px #ffffff38;
+  }
+}
+.pdfwiz #unitSwitcher .unit-btn[aria-pressed="true"] { color: #fff; }
+#unitPill { background: var(--primary); }
+.dimension-inputs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px minmax(0, 1fr);
+  gap: 8px;
+  align-items: end;
+}
+.pdfwiz #btnAspectLock {
+  display: grid;
+  place-items: center;
+  height: 34px;
+  border-radius: 11px;
+  padding: 0;
+}
+.pdfwiz #btnAspectLock[aria-pressed="true"] { color: #ffd0b4; background: #ff7e3329; border-color: #ff7e3399; }
+#btnAspectLock[aria-pressed="true"] .chain-unlinked,
+#btnAspectLock[aria-pressed="false"] .chain-linked { display: none; }
+#stageContainer { overflow-anchor: none; }
+#visualCanvasWrapper { flex: none; }
+#targetPageBox { overflow: visible; isolation: isolate; }
+#pageClip { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
+#pageArtwork { position: absolute; cursor: move; touch-action: none; }
+#originalGhostBox { z-index: 2; }
+#canvasDragHandle { touch-action: none; }
+#scaledContentLayer { position: absolute; inset: 0; z-index: 25; pointer-events: none; outline: none; }
+#scaledContentLayer[hidden] { display: none; }
+#orangeSelectionFrame { position: absolute; border: 1.5px solid var(--accent); pointer-events: none; }
+.content-resize-handle {
+  position: absolute; translate: -50% -50%;
+  width: 21px; height: 21px; display: grid; place-items: center;
+  pointer-events: auto; touch-action: none;
+}
+.content-resize-handle::before {
+  content: ""; width: 10px; height: 10px; background: #fff;
+  border: 2px solid var(--accent); border-radius: 3px; box-shadow: 0 1px 3px #000a;
+}
+.content-resize-handle:is([data-content-handle="e"], [data-content-handle="w"]) { cursor: ew-resize; }
+.content-resize-handle:is([data-content-handle="n"], [data-content-handle="s"]) { cursor: ns-resize; }
+.content-resize-handle:is([data-content-handle="nw"], [data-content-handle="se"]) { cursor: nwse-resize; }
+.content-resize-handle:is([data-content-handle="ne"], [data-content-handle="sw"]) { cursor: nesw-resize; }
+.content-resize-handle.at-stage-edge::before { background: var(--accent); border-color: #fff; }
+#toastContainer {
+  position: fixed; z-index: 64; bottom: max(16px, env(safe-area-inset-bottom)); left: 50%; translate: -50%;
+  width: min(460px, calc(100% - 32px)); pointer-events: none;
+}
+#toastContainer .wiz-toast, #appLoadingOverlay {
+  margin-inline: auto;
+  border: 1px solid #ff9f668c;
+  border-radius: 15px;
+  box-shadow: 0 4px 12px #0006;
+  color: #fff;
+  background: #35353d;
+}
+#toastContainer .wiz-toast { width: fit-content; text-align: center; overflow-wrap: anywhere; }
+#toastContainer [data-type="error"] { border-color: #ffb491; background: #49312e; }
+#appLoadingOverlay { bottom: max(16px, env(safe-area-inset-bottom)); }
+#helpButton {
+  position: fixed; z-index: 54; right: 23px; bottom: max(19px, env(safe-area-inset-bottom));
+  width: 43px; height: 43px; border: 1px solid #ff9f667d; border-top-color: #ffc69c9c;
+  background: #16181cdb; backdrop-filter: blur(14px);
+  font-size: 21px; font-weight: 700;
+}
+#helpDialog {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  padding: 22px;
+  color: #fff;
+  box-shadow: 0 14px 38px #0009;
+}
+#helpDialog[open] { animation: pop-center 240ms var(--ease) both; }
+#helpDialog::backdrop { background: #0b090b9c; backdrop-filter: blur(9px); animation: fade-in 220ms ease both; }
+.help-heading { display: flex; align-items: center; gap: 9px; }
+.help-heading h2 { font-size: 1.15rem; font-weight: 700; flex: 1; }
+.help-heading button { width: 35px; height: 35px; background: #ffffff12; border: 1px solid #fff4; }
+#helpDialog ol { list-style: decimal; padding-left: 1.2rem; margin-top: 16px; color: #e5dfe3; font-size: .875rem; line-height: 1.6; }
+#helpDialog li + li { margin-top: 8px; }
+#helpDialog li::marker { color: var(--accent); font-weight: bold; }
+#helpDialog strong { color: #fff; }
+#helpDialog kbd { background: #ffffff18; border: 1px solid #ffffff25; border-radius: 4px; padding: 1px 4px; }
+#pagesPanel .page-card[data-selected="true"] { border-color: #ff7e3370; }
+#pagesPanel .page-card[data-active="true"] { border-color: var(--accent); }
+@media (max-width: 639px) {
+  #helpButton { right: 13px; bottom: 13px; }
+  #toastContainer { width: min(460px, calc(100% - 110px)); }
+  .dimension-inputs { gap: 5px; }
+}
+.content-edge { position: absolute; pointer-events: auto; touch-action: none; }
+.content-edge:is([data-content-handle="n"], [data-content-handle="s"]) {
+  inset-inline: 8px; height: 9px; cursor: ns-resize;
+}
+.content-edge:is([data-content-handle="e"], [data-content-handle="w"]) {
+  inset-block: 8px; width: 9px; cursor: ew-resize;
+}
+.content-edge[data-content-handle="n"] { top: -5px; }
+.content-edge[data-content-handle="e"] { right: -5px; }
+.content-edge[data-content-handle="s"] { bottom: -5px; }
+.content-edge[data-content-handle="w"] { left: -5px; }
+
+
+.pdfwiz input[type="number"],
+.pdfwiz select { background-color: #263743; }
+.pdfwiz #unitSwitcher { background-color: var(--control); }
+.pdfwiz :is(#dimensionDeltaBadge, #pageThumbnailsList .dark\:text-emerald-300) {
+  color: #ffdbc1;
+  background-color: rgba(255, 126, 51, .17);
+  border-color: rgba(255, 126, 51, .38);
+}
+.pdfwiz #canvasDragHandle { background-color: var(--primary); }
+.pdfwiz #canvasDragHandle:hover { background-color: #ff9558; }

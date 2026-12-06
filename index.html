@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDFWiz</title>
+  <link rel="icon" type="image/png" href="./assets/images/pdfwiz-logo.png">
+  <!-- Styles load in the same order as the single-file app. -->
+  <link rel="stylesheet" href="./assets/vendor/tailwind.generated.css">
+  <link rel="stylesheet" href="./assets/css/workspace.css">
+<link rel="stylesheet" href="./assets/css/theme.css">
+<link rel="stylesheet" href="./assets/css/fonts.css">
+<link rel="stylesheet" href="./assets/css/editor.css">
+<link rel="stylesheet" href="./assets/css/feedback.css">
+  <script defer src="./assets/js/state.js"></script>
+  <script defer src="./assets/js/feedback.js"></script>
+  <script defer src="./assets/js/pdf-io.js"></script>
+  <script defer src="./assets/js/editor.js"></script>
+  <script defer src="./assets/js/controls.js"></script>
+  <script defer src="./assets/js/startup.js"></script>
+</head>
+<body class="pdfwiz bg-slate-50 text-slate-900 dark:bg-studio-950 dark:text-slate-100 font-sans antialiased selection:bg-indigo-500 selection:text-white overflow-x-hidden flex flex-col min-h-screen lg:h-screen lg:overflow-hidden">
+
+  <div id="wallpaper" aria-hidden="true"></div>
+  <div id="startupShell" role="status" aria-label="Loading PDFWiz">
+    <div class="skeleton-panel glass-panel"><i></i></div>
+    <div class="skeleton-grid" aria-hidden="true">
+      <div class="skeleton-panel glass-panel"><i></i><b></b><b></b></div>
+      <div class="skeleton-panel glass-panel"><i></i><b></b></div>
+      <div class="skeleton-panel glass-panel"><i></i><b></b><b></b></div>
+    </div>
+  </div>
+  <div id="appLoadingOverlay" class="popup-surface" role="status" aria-live="polite">
+    <div class="loading-spinner" aria-hidden="true"></div>
+    <div><div id="loadingTitle"></div><div id="loadingSubtitle"></div></div>
+  </div>
+  <div id="drawerBackdrop" aria-hidden="true"></div>
+
+  <!-- Top Navigation Header -->
+  <header id="topBar" class="glass-panel h-14 border-b border-slate-200 dark:border-studio-800 bg-white dark:bg-studio-900 px-3 sm:px-5 flex items-center justify-between gap-2 shrink-0 z-30">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div id="brandMark"><img src="./assets/images/pdfwiz-logo.png" alt="" width="30" height="34">
+      </div>
+      <div class="truncate">
+        <div class="flex items-center gap-2">
+          <h1 class="font-semibold text-sm sm:text-base tracking-tight truncate">PDF<span>Wiz</span></h1>
+        </div>
+        <p id="docFileName" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">No PDF open</p>
+      </div>
+    </div>
+
+    <!-- Center/Right Actions -->
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+
+      <label tabindex="0" role="button" for="pdfFileInput" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 dark:bg-studio-800 dark:hover:bg-studio-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-studio-700 transition cursor-pointer">
+        <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+        <span>Open PDF</span>
+      </label>
+      <input id="pdfFileInput" type="file" accept="application/pdf" class="hidden" />
+
+      <div class="h-5 w-px bg-slate-200 dark:bg-studio-800 mx-0.5 hidden sm:block"></div>
+
+      <button id="btnUndo" type="button" disabled class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-studio-800 disabled:opacity-35 disabled:pointer-events-none transition" title="Undo last resize change">
+        <i data-lucide="undo-2" class="w-4 h-4"></i>
+      </button>
+
+      <button id="btnResetAll" type="button" disabled class="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-studio-800 disabled:opacity-35 disabled:pointer-events-none transition" title="Reset all pages to original PDF dimensions">
+        <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+      </button>
+
+
+      <button id="openInspector" type="button" aria-controls="resizeInspector" aria-expanded="false" class="text-xs">Resize</button>
+
+      <button id="btnExportPdf" type="button" disabled class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 disabled:bg-slate-300 dark:disabled:bg-studio-800 disabled:text-slate-500 text-white shadow-sm transition cursor-pointer">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        <span>Export PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast / Status Banner -->
+  <div id="toastContainer" role="status" aria-live="polite"></div>
+
+  <!-- Main 3-Column Studio Workspace -->
+  <button id="helpButton" type="button" aria-label="How to use PDFWiz" aria-haspopup="dialog">?</button>
+  <dialog id="helpDialog" class="popup-surface" aria-labelledby="helpTitle">
+    <div class="help-heading">
+      <img src="./assets/images/pdfwiz-logo.png" alt="" width="35" height="40">
+      <h2 id="helpTitle">How to use PDFWiz</h2>
+      <form method="dialog"><button type="submit" aria-label="Close help" autofocus>×</button></form>
+    </div>
+    <ol>
+      <li><strong>Open a PDF.</strong> Use Open PDF or drop your file into the workspace.</li>
+      <li><strong>Pick a page.</strong> Click a page in the sidebar, then use <kbd>↑</kbd> and <kbd>↓</kbd> to cycle through the PDF.</li>
+      <li><strong>Resize the canvas.</strong> Enter the width and height, or use a preset. The chain links the dimensions.</li>
+      <li><strong>Adjust the photo.</strong> Click the artwork to select it. Drag it to move it, or grab an orange edge or corner to resize it. Press <kbd>Esc</kbd> or click outside the canvas to release it.</li>
+      <li><strong>Export PDF.</strong> Edits to the active page are included automatically. Use Undo to revert the last edit.</li>
+    </ol>
+  </dialog>
+
+  <main id="dropZone" data-control="preview" class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+    
+    <!-- Drag Overlay -->
+    <div id="dragOverlay" class="hidden fixed inset-0 z-50 bg-indigo-950/80 backdrop-blur-sm border-2 border-dashed border-indigo-400 flex flex-col items-center justify-center text-white p-6">
+      <div class="w-16 h-16 rounded-2xl bg-indigo-500/20 border border-indigo-400/40 flex items-center justify-center mb-4">
+        <i data-lucide="file-up" class="w-8 h-8 text-indigo-300"></i>
+      </div>
+      <p class="text-lg font-semibold">Drop your PDF file here</p>
+      <p class="text-sm text-indigo-200 mt-1">All processing happens locally in your browser</p>
+    </div>
+
+    <!-- LEFT SIDEBAR: Pages & Dimensions List -->
+    <aside id="pagesPanel" class="glass-panel w-full lg:w-72 xl:w-80 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-studio-800 bg-white dark:bg-studio-900 flex flex-col shrink-0 max-h-64 lg:max-h-none">
+      <div class="px-3.5 py-2.5 border-b border-slate-200 dark:border-studio-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Pages</span>
+          <span id="pageCountBadge" class="px-1.5 py-0.5 text-[11px] font-mono rounded bg-slate-100 dark:bg-studio-800 text-slate-600 dark:text-slate-300">0</span>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btnSelectAllPages" type="button" class="text-[11px] font-medium px-2 py-1 rounded hover:bg-slate-100 dark:hover:bg-studio-800 text-indigo-600 dark:text-indigo-400 transition">
+            Select All
+          </button>
+        </div>
+      </div>
+
+      <!-- Thumbnails Container -->
+      <div id="pageThumbnailsList" class="flex-1 overflow-x-auto lg:overflow-x-hidden overflow-y-auto p-3 flex lg:flex-col gap-2.5">
+        <!-- Empty Placeholder -->
+        <div class="w-full py-10 px-4 text-center text-slate-400 dark:text-slate-500 flex flex-col items-center justify-center">
+          <i data-lucide="layers" class="w-7 h-7 mb-2 opacity-50"></i>
+          <p class="text-xs">Open a PDF to see its pages.</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CENTER WORKSPACE: Interactive Ruler & Live Canvas Preview -->
+    <section id="previewPanel" class="glass-panel flex-1 flex flex-col bg-slate-100/80 dark:bg-studio-950 workspace-grid relative overflow-hidden min-h-[380px]">
+      
+      <!-- Top Workspace Toolbar -->
+      <div class="h-11 px-4 border-b border-slate-200/80 dark:border-studio-800/80 bg-white/75 dark:bg-studio-900/75 backdrop-blur-md flex items-center justify-between gap-2 shrink-0 z-10">
+        <div class="flex items-center gap-2 min-w-0">
+          <span id="activePageLabel" class="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">Page Preview</span>
+          <span id="dimensionDeltaBadge" class="hidden items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-mono bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/20"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none" title="Snap dragged selection to canvas edges and center guides (Hold Shift while dragging to temporarily bypass)">
+            <input id="toggleSnapGuides" type="checkbox" checked class="rounded border-slate-300 dark:border-studio-700 text-indigo-600 focus:ring-indigo-500">
+            <span class="hidden sm:inline">Snap to Grid</span>
+            <span class="sm:hidden">Snap</span>
+          </label>
+          <div class="h-4 w-px bg-slate-200 dark:bg-studio-800"></div>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer select-none">
+            <input id="toggleOriginalGhost" type="checkbox" checked class="rounded border-slate-300 dark:border-studio-700 text-indigo-600 focus:ring-indigo-500">
+            <span class="hidden sm:inline">Original Outline</span>
+            <span class="sm:hidden">Orig</span>
+          </label>
+          <div class="h-4 w-px bg-slate-200 dark:bg-studio-800"></div>
+          <div class="flex items-center bg-slate-100 dark:bg-studio-800 rounded-lg p-0.5 border border-slate-200 dark:border-studio-700">
+            <button id="btnZoomOut" type="button" class="p-1 hover:bg-white dark:hover:bg-studio-700 rounded text-slate-600 dark:text-slate-300" title="Zoom Out">
+              <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+            </button>
+            <span id="zoomLevelText" class="px-2 text-[11px] font-mono text-slate-600 dark:text-slate-300">Fit</span>
+            <button id="btnZoomIn" type="button" class="p-1 hover:bg-white dark:hover:bg-studio-700 rounded text-slate-600 dark:text-slate-300" title="Zoom In">
+              <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+            </button>
+            <button id="btnZoomFit" type="button" class="px-1.5 py-0.5 text-[10px] font-medium hover:bg-white dark:hover:bg-studio-700 rounded text-indigo-600 dark:text-indigo-400">
+              Reset
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive Stage -->
+      <div id="stageContainer" class="flex-1 overflow-auto flex items-center justify-center p-6 sm:p-10 relative">
+        
+        <!-- Empty State Welcome Card -->
+        <div id="emptyWelcomeState" class="glass-panel max-w-md w-full p-6 sm:p-8 text-center"><img class="welcome-logo" src="./assets/images/pdfwiz-logo.png" alt="" width="53" height="60">
+          <h2 class="text-lg font-bold text-slate-900 dark:text-white">Resize PDF pages and photos</h2>
+          <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-2 leading-relaxed">
+            Change page dimensions, then resize or reposition the embedded photo on the canvas.
+          </p>
+          <div class="mt-6 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+            <label tabindex="0" role="button" for="pdfFileInput" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-studio-800 dark:hover:bg-studio-700 text-slate-700 dark:text-slate-200 transition cursor-pointer">
+              <i data-lucide="folder-open" class="w-4 h-4"></i>
+              Upload Your PDF
+            </label>
+          </div>
+        </div>
+
+        <!-- Visual Interactive Canvas Stage (Hidden until PDF loaded) -->
+        <div id="visualCanvasWrapper" class="hidden relative flex flex-col items-center justify-center select-none">
+          
+          <!-- Top Horizontal Inch Ruler -->
+          <div id="topRuler" class="h-6 mb-1.5 relative border-b border-slate-400/50 dark:border-slate-600 flex items-end font-mono text-[10px] text-slate-500 dark:text-slate-400"></div>
+
+          <div class="flex items-center">
+            <!-- Left Vertical Inch Ruler -->
+            <div id="leftRuler" class="w-7 mr-1.5 relative border-r border-slate-400/50 dark:border-slate-600 font-mono text-[10px] text-slate-500 dark:text-slate-400"></div>
+
+            <!-- Target Page Canvas Box -->
+            <div id="targetPageBox" class="relative bg-white canvas-checkerboard shadow-2xl ring-1 ring-slate-900/15 dark:ring-white/20">
+              
+              <!-- Original page outline -->
+              <div id="originalGhostBox" class="absolute top-0 left-0 border border-dashed border-slate-400/70 dark:border-slate-500/70 pointer-events-none flex items-start justify-end p-1 z-0">
+                <span id="originalGhostLabel" class="px-1.5 py-0.5 rounded bg-slate-800/75 text-slate-200 font-mono text-[9px] font-medium shadow-sm">
+                  
+                </span>
+              </div>
+
+              <!-- Smart Magnetic Snap Alignment Guides -->
+              <div id="snapGuideV" class="hidden absolute top-0 bottom-0 w-px bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.9)] pointer-events-none z-30"></div>
+              <div id="snapGuideH" class="hidden absolute left-0 right-0 h-px bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.9)] pointer-events-none z-30"></div>
+
+              <div id="pageClip">
+                <div id="pageArtwork">
+                  <canvas id="activePageRenderCanvas" class="block w-full h-full pointer-events-none"></canvas>
+                </div>
+              </div>
+              <div id="scaledContentLayer" hidden tabindex="-1" aria-label="Photo selection">
+                <div id="orangeSelectionFrame"><div class="content-edge" data-content-handle="n"></div><div class="content-edge" data-content-handle="e"></div><div class="content-edge" data-content-handle="s"></div><div class="content-edge" data-content-handle="w"></div></div>
+                <div class="content-resize-handle" data-content-handle="nw" data-x="0" data-y="0" title="Resize photo"></div>
+                <div class="content-resize-handle" data-content-handle="n" data-x="0.5" data-y="0" title="Resize photo"></div>
+                <div class="content-resize-handle" data-content-handle="ne" data-x="1" data-y="0" title="Resize photo"></div>
+                <div class="content-resize-handle" data-content-handle="w" data-x="0" data-y="0.5" title="Resize photo"></div>
+                <div class="content-resize-handle" data-content-handle="e" data-x="1" data-y="0.5" title="Resize photo"></div>
+                <div class="content-resize-handle" data-content-handle="sw" data-x="0" data-y="1" title="Resize photo"></div>
+                <div class="content-resize-handle" data-content-handle="s" data-x="0.5" data-y="1" title="Resize photo"></div>
+                <div class="content-resize-handle" data-content-handle="se" data-x="1" data-y="1" title="Resize photo"></div>
+              </div>
+              <!-- Artboard / Page Canvas Resize Handle (Bottom-Right) -->
+              <div id="canvasDragHandle" class="absolute bottom-0 right-0 w-5 h-5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-tl-md flex items-center justify-center cursor-nwse-resize shadow-md z-20" title="Resize page canvas">
+                <i data-lucide="arrow-down-right" class="w-3 h-3"></i>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Live Dimension Readout Bar -->
+          <div class="mt-3 flex flex-wrap items-center justify-center gap-2.5 text-[11px] font-mono text-slate-600 dark:text-slate-300 bg-white/90 dark:bg-studio-900/90 px-3.5 py-1.5 rounded-full border border-slate-200 dark:border-studio-800 shadow-sm">
+            <span class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+              Page Canvas: <strong id="readoutTargetSize" class="text-indigo-600 dark:text-indigo-400"></strong>
+            </span>
+            <span class="text-slate-400">|</span>
+            <span class="flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              Original Asset: <strong id="readoutContentSize" class="text-amber-600 dark:text-amber-400"></strong>
+            </span>
+            <span class="hidden sm:inline text-slate-400">|</span>
+            <span id="readoutScaleFactor" class="hidden sm:inline text-slate-500 dark:text-slate-400"></span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- RIGHT INSPECTOR PANEL: Canvas & Photo Resize Controls -->
+    <aside id="resizeInspector" aria-labelledby="inspectorTitle" class="glass-panel w-full lg:w-80 xl:w-96 border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-studio-800 bg-white dark:bg-studio-900 flex flex-col shrink-0 overflow-y-auto">
+      
+      <div class="px-4 py-3 border-b border-slate-200 dark:border-studio-800 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4 text-indigo-500"></i>
+          <h2 id="inspectorTitle" class="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-200">Resize Inspector</h2>
+        </div>
+        <!-- Unit Switcher -->
+        <div id="unitSwitcher" class="inline-flex rounded-lg bg-slate-100 dark:bg-studio-800 p-0.5 border border-slate-200 dark:border-studio-700" role="group" aria-label="Measurement units">
+          <span id="unitPill" aria-hidden="true"></span>
+          <button type="button" data-unit="in" class="unit-btn px-2 py-0.5 text-[11px] font-mono font-semibold rounded-md bg-white dark:bg-studio-700 text-indigo-600 dark:text-indigo-300 shadow-sm transition">in</button>
+          <button type="button" data-unit="mm" class="unit-btn px-2 py-0.5 text-[11px] font-mono font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">mm</button>
+          <button type="button" data-unit="pt" class="unit-btn px-2 py-0.5 text-[11px] font-mono font-medium rounded-md text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition">pt</button>
+        </div>
+        <button id="closeInspector" type="button" aria-label="Close resize inspector">×</button>
+      </div>
+
+      <div id="inspectorControlsBody" inert class="p-4 space-y-5 opacity-50 pointer-events-none transition-opacity">
+        
+        <!-- 1. Match Existing Page Quick Action -->
+        <div class="bg-indigo-500/5 border border-indigo-500/20 rounded-xl p-3 space-y-2">
+          <label class="flex items-center justify-between text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">
+            <span class="flex items-center gap-1.5">
+              <i data-lucide="copy-check" class="w-3.5 h-3.5"></i>
+              Match Size to Another Page
+            </span>
+          </label>
+          <div class="flex gap-1.5">
+            <select id="matchPageSelect" class="flex-1 bg-white dark:bg-studio-850 border border-slate-200 dark:border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">Select target page...</option>
+            </select>
+            <button id="btnApplyMatchPage" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition shrink-0">
+              Match
+            </button>
+          </div>
+          <div class="flex items-center justify-between pt-0.5">
+            <button id="btnMatchWidthOnly" type="button" class="text-[11px] text-indigo-600 dark:text-indigo-400 hover:underline font-medium">
+              Match Width Only (Keep Aspect)
+            </button>
+          </div>
+        </div>
+
+        <!-- Target Page Canvas Dimensions -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-200 dark:border-studio-800">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-1.5 text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+              <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+              Page Canvas Size
+            </span>
+          </div>
+
+          <div class="dimension-inputs">
+            <div>
+              <label for="inputWidth" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Canvas Width (<span class="unit-label">in</span>)</label>
+              <input id="inputWidth" type="number" step="0.1" min="0.5" class="w-full bg-slate-50 dark:bg-studio-850 border border-slate-200 dark:border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <button id="btnAspectLock" type="button" aria-label="Link canvas width and height" aria-pressed="true" title="Canvas dimensions linked">
+              <span class="chain-linked"><i data-lucide="link-2" class="w-5 h-5"></i></span>
+              <span class="chain-unlinked"><i data-lucide="unlink-2" class="w-5 h-5"></i></span>
+            </button>
+            <div>
+              <label for="inputHeight" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Canvas Height (<span class="unit-label">in</span>)</label>
+              <input id="inputHeight" type="number" step="0.1" min="0.5" class="w-full bg-slate-50 dark:bg-studio-850 border border-slate-200 dark:border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+          </div>
+
+          <!-- Standard Inch Canvas Presets -->
+          <div class="grid grid-cols-4 gap-1">
+            <button type="button" data-preset-w="6" data-preset-h="8" class="preset-btn py-1 rounded text-[10px] font-mono font-medium bg-slate-100 hover:bg-indigo-500/15 dark:bg-studio-800 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-studio-700 transition">6×8"</button>
+            <button type="button" data-preset-w="8" data-preset-h="10" class="preset-btn py-1 rounded text-[10px] font-mono font-medium bg-slate-100 hover:bg-indigo-500/15 dark:bg-studio-800 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-studio-700 transition">8×10"</button>
+            <button type="button" data-preset-w="8.5" data-preset-h="11" class="preset-btn py-1 rounded text-[10px] font-mono font-medium bg-slate-100 hover:bg-indigo-500/15 dark:bg-studio-800 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-studio-700 transition">8.5×11"</button>
+            <button type="button" data-preset-w="5" data-preset-h="7" class="preset-btn py-1 rounded text-[10px] font-mono font-medium bg-slate-100 hover:bg-indigo-500/15 dark:bg-studio-800 dark:hover:bg-indigo-500/20 text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-studio-700 transition">5×7"</button>
+          </div>
+        </div>
+
+        <!-- 3. Orange Selection: Photo Position & Size (Two-Way Synced with Dragging) -->
+        <div class="space-y-2.5 pt-2 border-t border-slate-200 dark:border-studio-800">
+          <div class="flex items-center justify-between">
+            <span class="flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">
+              <span class="w-2 h-2 rounded-full bg-amber-500"></span>
+              Original Asset
+            </span>
+            <span class="text-[10px] text-slate-400">Drag on canvas</span>
+          </div>
+
+          <!-- X & Y Coordinates -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="inputContentX" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">X Position (<span class="unit-label">in</span>)</label>
+              <input id="inputContentX" type="number" step="0.05" class="w-full bg-slate-50 dark:bg-studio-850 border border-slate-200 dark:border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <div>
+              <label for="inputContentY" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Y Position (<span class="unit-label">in</span>)</label>
+              <input id="inputContentY" type="number" step="0.05" class="w-full bg-slate-50 dark:bg-studio-850 border border-slate-200 dark:border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+          </div>
+
+          <!-- Content Width & Height -->
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="inputContentW" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Photo Width (<span class="unit-label">in</span>)</label>
+              <input id="inputContentW" type="number" step="0.05" min="0.25" class="w-full bg-slate-50 dark:bg-studio-850 border border-slate-200 dark:border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+            <div>
+              <label for="inputContentH" class="block text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Photo Height (<span class="unit-label">in</span>)</label>
+              <input id="inputContentH" type="number" step="0.05" min="0.25" class="w-full bg-slate-50 dark:bg-studio-850 border border-slate-200 dark:border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            </div>
+          </div>
+
+          <!-- Quick Fit Presets for Orange Selection -->
+          <div>
+            <span class="block text-[10px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">Auto-Fit Photo Presets</span>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" data-fit-preset="fit" class="fit-preset-btn px-2 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-amber-500/15 hover:text-amber-700 dark:bg-studio-800 dark:hover:bg-amber-500/20 dark:hover:text-amber-300 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-studio-700 transition">
+                Fit Inside Canvas
+              </button>
+              <button type="button" data-fit-preset="fill_crop" class="fit-preset-btn px-2 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-amber-500/15 hover:text-amber-700 dark:bg-studio-800 dark:hover:bg-amber-500/20 dark:hover:text-amber-300 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-studio-700 transition">
+                Fill Edge-to-Edge
+              </button>
+              <button type="button" data-fit-preset="stretch" class="fit-preset-btn px-2 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-amber-500/15 hover:text-amber-700 dark:bg-studio-800 dark:hover:bg-amber-500/20 dark:hover:text-amber-300 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-studio-700 transition">
+                Stretch Exact
+              </button>
+              <button type="button" data-fit-preset="keep" class="fit-preset-btn px-2 py-1.5 rounded-lg text-[11px] font-medium bg-slate-100 hover:bg-amber-500/15 hover:text-amber-700 dark:bg-studio-800 dark:hover:bg-amber-500/20 dark:hover:text-amber-300 text-slate-700 dark:text-slate-200 border border-slate-200/70 dark:border-studio-700 transition">
+                Original 100% Size
+              </button>
+            </div>
+          </div>
+
+          <!-- Quick Align Buttons (Moves the Orange Selection Box) -->
+          <div class="pt-1">
+            <span class="block text-[10px] font-medium uppercase tracking-wider text-slate-400 mb-1.5">Align Photo on Canvas</span>
+            <div class="grid grid-cols-6 gap-1 bg-slate-100 dark:bg-studio-850 p-1 rounded-lg border border-slate-200 dark:border-studio-700">
+              <button type="button" data-align="left" class="quick-align-btn py-1.5 rounded flex items-center justify-center hover:bg-white dark:hover:bg-studio-700 text-slate-600 dark:text-slate-300 transition" title="Align Left Edge (X = 0)">
+                <i data-lucide="align-start-vertical" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-align="center-h" class="quick-align-btn py-1.5 rounded flex items-center justify-center hover:bg-white dark:hover:bg-studio-700 text-slate-600 dark:text-slate-300 transition" title="Center Horizontally">
+                <i data-lucide="align-center-vertical" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-align="right" class="quick-align-btn py-1.5 rounded flex items-center justify-center hover:bg-white dark:hover:bg-studio-700 text-slate-600 dark:text-slate-300 transition" title="Align Right Edge">
+                <i data-lucide="align-end-vertical" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-align="top" class="quick-align-btn py-1.5 rounded flex items-center justify-center hover:bg-white dark:hover:bg-studio-700 text-slate-600 dark:text-slate-300 transition" title="Align Top Edge (Y = 0)">
+                <i data-lucide="align-start-horizontal" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-align="center-v" class="quick-align-btn py-1.5 rounded flex items-center justify-center hover:bg-white dark:hover:bg-studio-700 text-slate-600 dark:text-slate-300 transition" title="Center Vertically">
+                <i data-lucide="align-center-horizontal" class="w-3.5 h-3.5"></i>
+              </button>
+              <button type="button" data-align="bottom" class="quick-align-btn py-1.5 rounded flex items-center justify-center hover:bg-white dark:hover:bg-studio-700 text-slate-600 dark:text-slate-300 transition" title="Align Bottom Edge">
+                <i data-lucide="align-end-horizontal" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Optional bulk resize -->
+        <div class="pt-3 border-t border-slate-200 dark:border-studio-800 space-y-2">
+
+          <button id="btnApplyAllPages" type="button" class="w-full py-2 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-studio-800 dark:hover:bg-studio-700 text-slate-700 dark:text-slate-200 text-xs font-medium border border-slate-200 dark:border-studio-700 flex items-center justify-center gap-2 transition cursor-pointer">
+            <i data-lucide="layers" class="w-3.5 h-3.5"></i>
+            <span>Copy Size &amp; Placement to All Pages</span>
+          </button>
+        </div>
+
+      </div>
+    </aside>
+  </main>
+
+    
+</body>
+</html>
